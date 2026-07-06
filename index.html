@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitoring Rekap Sisa Saldo Dealer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700;6..72,800&family=Work+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+
+  /* ============================================================
+     CARA MENGATUR PASSWORD & LINK SPREADSHEET
+     Cari blok "const DEPARTMENTS" di bagian <script> paling bawah.
+     Ganti "password" dan "sheetUrl" masing-masing departemen di sana.
+     ============================================================ */
+
+  :root{
+    --bg:        #fffaf9;
+    --blush-100: #ffeef3;
+    --blush-200: #ffdce7;
+    --pink-400:  #ff9fbb;
+    --pink-500:  #ff6f9c;
+    --pink-600:  #f2447f;
+    --magenta:   #c81d6c;
+    --plum:      #5c1440;
+    --plum-800:  #47103a;
+    --ink:       #34212c;
+    --ink-soft:  #7a5f6b;
+    --white:     #ffffff;
+    --green:     #2f9e63;
+    --red:       #d1394f;
+    --font-display: 'Newsreader', serif;
+    --font-body: 'Work Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  *{ box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+
+  html, body{
+    margin:0; padding:0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    min-height: 100vh;
+  }
+
+  body{
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  .blob{
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(60px);
+    z-index: 0;
+    pointer-events: none;
+  }
+  .blob-1{
+    width: 480px; height: 480px;
+    top: -180px; left: -160px;
+    background: radial-gradient(circle, var(--pink-400) 0%, transparent 70%);
+    opacity: 0.55;
+  }
+  .blob-2{
+    width: 420px; height: 420px;
+    bottom: -160px; right: -140px;
+    background: radial-gradient(circle, var(--pink-500) 0%, transparent 70%);
+    opacity: 0.45;
+  }
+  .blob-3{
+    width: 300px; height: 300px;
+    top: 30%; right: 8%;
+    background: radial-gradient(circle, var(--blush-200) 0%, transparent 70%);
+    opacity: 0.7;
+  }
+
+  .wrap{
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 60px 24px 84px;
+  }
+
+  header{
+    display:flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 52px;
+    padding-bottom: 34px;
+    border-bottom: 2px solid var(--blush-200);
+  }
+
+  .chip{
+    display:inline-flex;
+    align-items:center;
+    gap: 8px;
+    background: linear-gradient(135deg, var(--pink-500), var(--magenta));
+    color: var(--white);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 7px 14px 7px 10px;
+    border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(200, 29, 108, 0.28);
+  }
+  .chip .pulse{
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 0 rgba(255,255,255,0.7);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse{
+    0%{ box-shadow: 0 0 0 0 rgba(255,255,255,0.6); }
+    70%{ box-shadow: 0 0 0 8px rgba(255,255,255,0); }
+    100%{ box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+  }
+
+  h1{
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(32px, 5vw, 52px);
+    line-height: 1.08;
+    margin: 0;
+    letter-spacing: -0.015em;
+    background: linear-gradient(100deg, var(--plum) 0%, var(--magenta) 55%, var(--pink-500) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .subtitle{
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+    max-width: 620px;
+    margin: 0;
+  }
+
+  .status-row{
+    margin-top: 4px;
+    display:flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+
+  .status-row .dot{ color: var(--green); }
+
+  .grid{
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 22px;
+  }
+
+  @media (max-width: 680px){
+    .grid{ grid-template-columns: 1fr; }
+  }
+
+  .card{
+    position: relative;
+    background: var(--white);
+    border: 1px solid var(--blush-200);
+    border-radius: 20px;
+    padding: 30px 28px 26px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+    text-align: left;
+    display:flex;
+    flex-direction: column;
+    gap: 18px;
+    box-shadow: 0 4px 14px rgba(92, 20, 64, 0.06);
+  }
+
+  .card::after{
+    content:"";
+    position:absolute;
+    top: -60px; right: -60px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: var(--accent-soft, var(--blush-100));
+    transition: transform 0.3s ease;
+    z-index: 0;
+  }
+
+  .card:hover::after{ transform: scale(1.25); }
+
+  .card:hover{
+    border-color: transparent;
+    transform: translateY(-5px);
+    box-shadow: 0 22px 40px rgba(92, 20, 64, 0.16);
+  }
+
+  .card:focus-visible{
+    outline: 2px solid var(--pink-600);
+    outline-offset: 3px;
+  }
+
+  .card-top{
+    position: relative;
+    z-index: 1;
+    display:flex;
+    align-items:flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .icon-badge{
+    width: 52px; height: 52px;
+    border-radius: 14px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(135deg, var(--accent-1, #ff6f9c), var(--accent-2, #c81d6c));
+    color: #fff;
+    box-shadow: 0 8px 18px -6px var(--accent-2, rgba(200,29,108,0.5));
+    flex-shrink: 0;
+  }
+
+  .code-stamp{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--accent-2, var(--magenta));
+    background: var(--accent-soft, var(--blush-100));
+    border-radius: 999px;
+    padding: 5px 12px;
+    align-self: flex-start;
+  }
+
+  .card h2{
+    position: relative;
+    z-index: 1;
+    font-family: var(--font-display);
+    font-size: 23px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--ink);
+  }
+
+  .card p{
+    position: relative;
+    z-index: 1;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .card-footer{
+    position: relative;
+    z-index: 1;
+    margin-top: auto;
+    display:flex;
+    align-items:center;
+    justify-content: space-between;
+    padding-top: 16px;
+    border-top: 1px dashed var(--blush-200);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  .card-footer .go{
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent-1, #ff6f9c), var(--accent-2, #c81d6c));
+    display:flex;
+    align-items:center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 12.5px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .card:hover .go{
+    transform: translateX(2px);
+    box-shadow: 0 8px 18px -6px var(--accent-2, rgba(200,29,108,0.5));
+  }
+
+  footer.page-footer{
+    position: relative;
+    z-index: 1;
+    margin-top: 56px;
+    padding: 18px 22px;
+    background: var(--white);
+    border: 1px solid var(--blush-200);
+    border-radius: 14px;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  .overlay{
+    position: fixed;
+    inset: 0;
+    background: rgba(71, 16, 58, 0.35);
+    backdrop-filter: blur(4px);
+    display:flex;
+    align-items:center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+
+  .overlay.open{ opacity: 1; pointer-events: auto; }
+
+  .modal{
+    width: 100%;
+    max-width: 390px;
+    background: var(--white);
+    border-radius: 20px;
+    padding: 32px 28px 28px;
+    position: relative;
+    box-shadow: 0 30px 60px rgba(71, 16, 58, 0.28);
+    transform: translateY(10px) scale(0.98);
+    transition: transform 0.18s ease;
+  }
+
+  .overlay.open .modal{ transform: translateY(0) scale(1); }
+
+  .modal.shake{ animation: shake 0.4s; }
+
+  @keyframes shake{
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-4px); }
+    40%, 60% { transform: translateX(4px); }
+  }
+
+  .modal-close{
+    position: absolute;
+    top: 16px; right: 16px;
+    background: var(--blush-100);
+    border: none;
+    color: var(--ink-soft);
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .modal-close:hover{ background: var(--blush-200); color: var(--ink); }
+
+  .modal-icon{
+    width: 52px; height: 52px;
+    border-radius: 14px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color: #fff;
+    margin-bottom: 16px;
+    background: linear-gradient(135deg, var(--accent-1, #ff6f9c), var(--accent-2, #c81d6c));
+    box-shadow: 0 8px 18px -6px var(--accent-2, rgba(200,29,108,0.5));
+  }
+
+  .modal h3{
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 6px;
+    color: var(--ink);
+  }
+
+  .modal p.hint{
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin: 0 0 20px;
+    line-height: 1.5;
+  }
+
+  .field-label{
+    display:block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+  }
+
+  .pw-field{
+    position: relative;
+    display:flex;
+    align-items:center;
+  }
+
+  .pw-input{
+    width: 100%;
+    background: var(--blush-100);
+    border: 1.5px solid var(--blush-200);
+    border-radius: 10px;
+    padding: 13px 46px 13px 14px;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    letter-spacing: 0.03em;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .pw-input:focus{ border-color: var(--pink-500); background: var(--white); }
+
+  .pw-toggle{
+    position: absolute;
+    right: 6px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--ink-soft);
+    padding: 8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius: 8px;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  .pw-toggle:hover{ color: var(--magenta); background: var(--blush-200); }
+  .pw-toggle svg{ display:block; }
+  .pw-toggle .eye-off{ display:none; }
+  .pw-toggle.showing .eye{ display:none; }
+  .pw-toggle.showing .eye-off{ display:block; }
+
+  .error-msg{
+    color: var(--red);
+    font-size: 12.5px;
+    margin-top: 10px;
+    min-height: 16px;
+    font-family: var(--font-mono);
+  }
+
+  .success-msg{
+    color: var(--green);
+    font-size: 12.5px;
+    margin-top: 10px;
+    min-height: 16px;
+    font-family: var(--font-mono);
+  }
+
+  .submit-btn{
+    width: 100%;
+    margin-top: 18px;
+    background: linear-gradient(135deg, var(--pink-500), var(--magenta));
+    color: var(--white);
+    border: none;
+    border-radius: 10px;
+    padding: 13px 14px;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 14.5px;
+    cursor: pointer;
+    box-shadow: 0 10px 20px -8px rgba(200, 29, 108, 0.55);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .submit-btn:hover{ transform: translateY(-1px); box-shadow: 0 14px 26px -8px rgba(200, 29, 108, 0.6); }
+
+  .submit-btn:disabled{
+    opacity: 0.6;
+    cursor: default;
+    transform: none;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<div class="wrap">
+
+  <header>
+    <span class="chip"><span class="pulse"></span> Live Monitoring</span>
+    <h1>Monitoring Rekap Sisa Saldo Dealer</h1>
+    <p class="subtitle">
+      Portal akses ke spreadsheet sisa saldo bonus dealer per departemen. Pilih departemen,
+      masukkan kata sandi yang berlaku, dan Anda akan diarahkan langsung ke spreadsheet
+      terkait secara realtime.
+    </p>
+    <div class="status-row">
+      <span><span class="dot">●</span> 4 departemen terhubung</span>
+      <span id="lastVisitInfo">Belum ada akses pada sesi ini</span>
+    </div>
+  </header>
+
+  <div class="grid" id="cardGrid"></div>
+
+  <footer class="page-footer">
+    Setiap departemen memiliki kata sandi masing-masing dan hanya mengarah ke spreadsheet
+    miliknya sendiri. Kata sandi tidak disimpan di browser &mdash; setiap kunjungan baru akan
+    diminta memasukkan kata sandi kembali.
+  </footer>
+
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal">
+    <button class="modal-close" id="modalClose" aria-label="Tutup">&times;</button>
+    <div class="modal-icon" id="modalIcon"></div>
+    <span class="code-stamp" id="modalCode" style="margin-bottom:12px;">---</span>
+    <h3 id="modalTitle">Departemen</h3>
+    <p class="hint">Masukkan kata sandi departemen untuk membuka spreadsheet sisa saldo bonus dealer.</p>
+    <form id="pwForm">
+      <label class="field-label" for="pwInput">Kata Sandi</label>
+      <div class="pw-field">
+        <input class="pw-input" type="password" id="pwInput" autocomplete="off" placeholder="••••••••" />
+        <button type="button" class="pw-toggle" id="pwToggle" aria-label="Tampilkan kata sandi">
+          <svg class="eye" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-7.5 11-7.5S23 12 23 12s-4 7.5-11 7.5S1 12 1 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19.5C5 19.5 1 12 1 12a19.4 19.4 0 0 1 4.22-5.61M9.9 4.24A10.4 10.4 0 0 1 12 4.5c7 0 11 7.5 11 7.5a19.5 19.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+            <path d="M1 1l22 22"/>
+          </svg>
+        </button>
+      </div>
+      <div class="error-msg" id="errorMsg"></div>
+      <div class="success-msg" id="successMsg"></div>
+      <button type="submit" class="submit-btn" id="submitBtn">Buka Spreadsheet</button>
+    </form>
+  </div>
+</div>
+
+<script>
+
+  /* ============================================================
+     KONFIGURASI DEPARTEMEN
+     - password   : kata sandi untuk departemen tsb
+     - sheetUrl   : link Google Sheet departemen tsb
+                    (pastikan sharing sheet minimal "Anyone with link - Viewer")
+     - accent1/2  : gradient warna kartu & tombol (format hex)
+     - accentSoft : warna lingkaran dekorasi & badge kode (soft tint)
+     - icon       : nama ikon ("folder", "shield", "chart", "megaphone")
+     ============================================================ */
+  const DEPARTMENTS = [
+    {
+      id: "admin",
+      code: "ADM",
+      name: "Departemen Admin",
+      desc: "Rekap saldo bonus dealer yang dikelola tim Admin.",
+      password: "P@ssw0rdADM",
+      sheetUrl: "https://docs.google.com/spreadsheets/d/1aNYc51V18CiWTxAomntIiv4R2T3R2NT7IB9gkuaduo0/edit?gid=0#gid=0",
+      accent1: "#ff6f9c",
+      accent2: "#c81d6c",
+      accentSoft: "#ffeef3",
+      icon: "folder"
+    },
+    {
+      id: "claim",
+      code: "CLM",
+      name: "Departemen Claim",
+      desc: "Rekap saldo bonus dealer yang dikelola tim Claim.",
+      password: "P@ssw0rdCLM",
+      sheetUrl: "https://docs.google.com/spreadsheets/d/11rqev5oa2qn1Skn4hvkEpPBNzW9cuLLu4F_Gvb7m1wU/edit?gid=0#gid=0",
+      accent1: "#ff8fab",
+      accent2: "#e0328c",
+      accentSoft: "#ffeef6",
+      icon: "shield"
+    },
+    {
+      id: "tsd",
+      code: "TSD",
+      name: "Departemen TSD",
+      desc: "Rekap saldo bonus dealer yang dikelola tim TSD.",
+      password: "P@ssw0rdTSD",
+      sheetUrl: "https://docs.google.com/spreadsheets/d/1KTrWDoLUfJSLz36y9hWBw1oO7LTP-P6FJf9F8sGzToc/edit?gid=0#gid=0",
+      accent1: "#f472a3",
+      accent2: "#a91762",
+      accentSoft: "#fdeaf1",
+      icon: "chart"
+    },
+    {
+      id: "marketing",
+      code: "MKT",
+      name: "Departemen Marketing",
+      desc: "Rekap saldo bonus dealer yang dikelola tim Marketing.",
+      password: "P@ssw0rdMKT",
+      sheetUrl: "https://docs.google.com/spreadsheets/d/19216aCfWadyyyW79GyWC8KNeK--pI0TMltB-VeXGww8/edit?gid=0#gid=0",
+      accent1: "#e0568c",
+      accent2: "#7a1153",
+      accentSoft: "#f9e6ee",
+      icon: "megaphone"
+    }
+  ];
+
+  const ICONS = {
+    folder: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    shield: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+    chart: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>',
+    megaphone: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a2 2 0 0 0 2 2h1l4 4V5L6 9H5a2 2 0 0 0-2 2z"/><path d="M15 8a4 4 0 0 1 0 8M18 5a8 8 0 0 1 0 14"/></svg>'
+  };
+
+  const cardGrid = document.getElementById("cardGrid");
+  const overlay = document.getElementById("overlay");
+  const modal = document.getElementById("modal");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalCode = document.getElementById("modalCode");
+  const modalIcon = document.getElementById("modalIcon");
+  const pwForm = document.getElementById("pwForm");
+  const pwInput = document.getElementById("pwInput");
+  const pwToggle = document.getElementById("pwToggle");
+  const errorMsg = document.getElementById("errorMsg");
+  const successMsg = document.getElementById("successMsg");
+  const submitBtn = document.getElementById("submitBtn");
+  const modalClose = document.getElementById("modalClose");
+  const lastVisitInfo = document.getElementById("lastVisitInfo");
+
+  let activeDept = null;
+
+  function renderCards(){
+    DEPARTMENTS.forEach(dept => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "card";
+      card.style.setProperty("--accent-1", dept.accent1);
+      card.style.setProperty("--accent-2", dept.accent2);
+      card.style.setProperty("--accent-soft", dept.accentSoft);
+      card.setAttribute("aria-label", "Buka " + dept.name);
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="icon-badge">${ICONS[dept.icon] || ICONS.folder}</div>
+          <span class="code-stamp">${dept.code}</span>
+        </div>
+        <h2>${dept.name}</h2>
+        <p>${dept.desc}</p>
+        <div class="card-footer">
+          <span>Terkunci</span>
+          <span class="go">Buka Sheet &rarr;</span>
+        </div>
+      `;
+      card.addEventListener("click", () => openModal(dept));
+      cardGrid.appendChild(card);
+    });
+  }
+
+  function openModal(dept){
+    activeDept = dept;
+    modalTitle.textContent = dept.name;
+    modalCode.textContent = dept.code;
+    modalCode.style.color = dept.accent2;
+    modalCode.style.background = dept.accentSoft;
+    modalIcon.innerHTML = ICONS[dept.icon] || ICONS.folder;
+    modalIcon.style.background = `linear-gradient(135deg, ${dept.accent1}, ${dept.accent2})`;
+    modalIcon.style.boxShadow = `0 8px 18px -6px ${dept.accent2}`;
+    pwInput.value = "";
+    pwInput.type = "password";
+    pwToggle.classList.remove("showing");
+    errorMsg.textContent = "";
+    successMsg.textContent = "";
+    submitBtn.disabled = false;
+    submitBtn.style.background = `linear-gradient(135deg, ${dept.accent1}, ${dept.accent2})`;
+    submitBtn.textContent = "Buka Spreadsheet";
+    overlay.classList.add("open");
+    setTimeout(() => pwInput.focus(), 100);
+  }
+
+  function closeModal(){
+    overlay.classList.remove("open");
+    activeDept = null;
+  }
+
+  pwToggle.addEventListener("click", () => {
+    const showing = pwInput.type === "text";
+    pwInput.type = showing ? "password" : "text";
+    pwToggle.classList.toggle("showing", !showing);
+    pwToggle.setAttribute("aria-label", showing ? "Tampilkan kata sandi" : "Sembunyikan kata sandi");
+    pwInput.focus();
+  });
+
+  modalClose.addEventListener("click", closeModal);
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && overlay.classList.contains("open")) closeModal();
+  });
+
+  pwForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!activeDept) return;
+
+    if (pwInput.value === activeDept.password){
+      errorMsg.textContent = "";
+      successMsg.textContent = "Kata sandi benar. Membuka spreadsheet...";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Mengalihkan...";
+
+      lastVisitInfo.textContent = "Akses terakhir: " + activeDept.name + " · " + new Date().toLocaleTimeString("id-ID");
+
+      setTimeout(() => {
+        window.open(activeDept.sheetUrl, "_blank", "noopener,noreferrer");
+        closeModal();
+      }, 500);
+    } else {
+      successMsg.textContent = "";
+      errorMsg.textContent = "Kata sandi salah. Coba lagi.";
+      modal.classList.remove("shake");
+      void modal.offsetWidth;
+      modal.classList.add("shake");
+      pwInput.value = "";
+      pwInput.focus();
+    }
+  });
+
+  renderCards();
+
+</script>
+
+</body>
+</html>
